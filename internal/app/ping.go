@@ -69,7 +69,7 @@ func parsedPingOutput(raw string) (ui.PingResult, error) {
 	return res, errors.New("no successful ping reply parsed")
 }
 
-func PingRun() {
+func PingRun() ui.PingResult {
 
 	osType := runtime.GOOS
 	fmt.Println("Operating system : ", osType)
@@ -88,35 +88,21 @@ func PingRun() {
 		cOsType = ""
 	}
 
-	history := make([]ui.PingResult, 0, 100)
+	cmd := exec.Command("ping", cOsType, "1", "8.8.8.8")
 
-	for {
-		cmd := exec.Command("ping", cOsType, "1", "8.8.8.8")
-
-		output, err := cmd.CombinedOutput()
-		if err != nil {
-			//still parse output because ping may return non-zero even with partial output
-			fmt.Println("Ping failed or host unreachable: ", err)
-		}
-
-		sample, err := parsedPingOutput(string(output))
-		if err != nil {
-			fmt.Println("Parse error :", err)
-			sample.OK = false
-			sample.At = time.Now()
-		}
-
-		history = append(history, sample)
-		if len(history) > 30 {
-			history = history[len(history)-30:]
-		}
-
-		graph := ui.RenderGraphPing(history, 100)
-
-		fmt.Print("\033[2J\033[H") // clear terminal + move cursor top-left
-		fmt.Printf("OK: %v | bytes: %d | ttl: %d | time: %.2f ms\n",
-			sample.OK, sample.Byte, sample.TTL, sample.LatencyMS)
-		fmt.Println(graph)
-
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		//still parse output because ping may return non-zero even with partial output
+		fmt.Println("Ping failed or host unreachable: ", err)
 	}
+
+	sample, err := parsedPingOutput(string(output))
+	if err != nil {
+		fmt.Println("Parse error :", err)
+		sample.OK = false
+		sample.At = time.Now()
+	}
+
+	return sample
+
 }
