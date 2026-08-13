@@ -2,7 +2,6 @@ package app
 
 import (
 	"errors"
-	"fmt"
 	"os/exec"
 	"regexp"
 	"runtime"
@@ -72,7 +71,6 @@ func parsedPingOutput(raw string) (ui.PingResult, error) {
 func PingRun() ui.PingResult {
 
 	osType := runtime.GOOS
-	fmt.Println("Operating system : ", osType)
 
 	var cOsType string
 	switch osType {
@@ -90,17 +88,16 @@ func PingRun() ui.PingResult {
 
 	cmd := exec.Command("ping", cOsType, "1", "8.8.8.8")
 
-	output, err := cmd.CombinedOutput()
-	if err != nil {
-		//still parse output because ping may return non-zero even with partial output
-		fmt.Println("Ping failed or host unreachable: ", err)
-	}
-
-	sample, err := parsedPingOutput(string(output))
-	if err != nil {
-		fmt.Println("Parse error :", err)
+	output, comErr := cmd.CombinedOutput()
+	sample, parErr := parsedPingOutput(string(output))
+	if parErr != nil {
 		sample.OK = false
 		sample.At = time.Now()
+		sample.Error = parErr.Error()
+	} else if comErr != nil {
+		sample.OK = false
+		sample.At = time.Now()
+		sample.Error = comErr.Error()
 	}
 
 	return sample

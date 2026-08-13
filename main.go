@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"runtime"
 	"task_manager_go/internal/app"
 	"task_manager_go/internal/ui"
 
@@ -120,6 +121,9 @@ func (m model) View() string {
 }
 
 func main() {
+
+	osType := runtime.GOOS
+	fmt.Println("Operating system : ", osType)
 
 	pingChan := make(chan PingMsg, 1)
 	cpuChan := make(chan CPUMsg, 1)

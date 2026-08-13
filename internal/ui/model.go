@@ -9,6 +9,7 @@ type PingResult struct {
 	LatencyMS float64
 	OK        bool
 	At        time.Time
+	Error     string
 }
 
 //NOTE: CPU Features
