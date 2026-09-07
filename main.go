@@ -5,9 +5,14 @@ import (
 	"runtime"
 	"task_manager_go/internal/app"
 	"task_manager_go/internal/ui"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 )
+
+type ClockMsg struct {
+	Result time.Time
+}
 
 type PingMsg struct {
 	Result ui.PingResult
@@ -30,6 +35,9 @@ type model struct {
 	lastCPU     float64
 	lastRam     ui.RamResult
 
+	lastClock time.Time
+	clockChan <-chan ClockMsg
+
 	pingChan <-chan PingMsg
 	cpuChan  <-chan CPUMsg
 	ramChan  <-chan RAMMsg
@@ -47,8 +55,12 @@ func waitRamCmd(ch <-chan RAMMsg) tea.Cmd {
 	return func() tea.Msg { return <-ch }
 }
 
+func waitClockCmd(ch <-chan ClockMsg) tea.Cmd {
+	return func() tea.Msg { return <-ch }
+}
+
 func (m model) Init() tea.Cmd {
-	return tea.Batch(waitPingCmd(m.pingChan), waitCPUCmd(m.cpuChan), waitRamCmd(m.ramChan))
+	return tea.Batch(waitClockCmd(m.clockChan), waitPingCmd(m.pingChan), waitCPUCmd(m.cpuChan), waitRamCmd(m.ramChan))
 
 }
 
@@ -73,6 +85,10 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.Width > 20 {
 			m.width = msg.Width - 4
 		}
+
+	case ClockMsg:
+		m.lastClock = msg.Result
+		return m, waitClockCmd(m.clockChan)
 
 	case PingMsg:
 		m.lastPing = msg.Result
@@ -110,6 +126,8 @@ func (m model) View() string {
 
 	out := ""
 	out += "Task Manager TUI (press q to quit)\n\n"
+
+	out += fmt.Sprintf("Time : %v \n\n", m.lastClock)
 	out += fmt.Sprintf("PING OK:%v bytes:%d ttl:%d time:%.2fms\n",
 		m.lastPing.OK, m.lastPing.Byte, m.lastPing.TTL, m.lastPing.LatencyMS)
 	out += pingGraph + "\n\n"
@@ -125,9 +143,17 @@ func main() {
 	osType := runtime.GOOS
 	fmt.Println("Operating system : ", osType)
 
+	clockChan := make(chan ClockMsg, 1)
 	pingChan := make(chan PingMsg, 1)
 	cpuChan := make(chan CPUMsg, 1)
 	ramChan := make(chan RAMMsg, 1)
+
+	go func() {
+		for {
+			clockChan <- ClockMsg{Result: time.Now()}
+			time.Sleep(1 * time.Second)
+		}
+	}()
 
 	go func() {
 		for {
@@ -148,6 +174,7 @@ func main() {
 	}()
 
 	m := initialModel()
+	m.clockChan = clockChan
 	m.pingChan = pingChan
 	m.cpuChan = cpuChan
 	m.ramChan = ramChan
